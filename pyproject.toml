@@ -1,0 +1,22 @@
+[project]
+name = "stegutil"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "gridieS",email = "gridieworks@gmail.com"}
+]
+
+requires-python = ">=3.11"
+dependencies = [
+    "typer (>=0.29.3,<0.30.0)",
+    "jpeglib (>=1.0.2,<2.0.0)",
+    "numpy (<2.5)",
+    "pillow (>=13.0.0,<14.0.0)"
+]
+
+[project.scripts]
+stegutil = "stegutil.commandline.main:main"
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
