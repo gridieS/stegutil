@@ -30,15 +30,22 @@ class BaseTechnique(ABC):
 
     # ---- validation ----
 
+    @staticmethod
+    def probe(path: Path) -> tuple[str | None, str]:
+        try:
+            with Image.open(path) as img:
+                return img.format, img.mode
+        except OSError as e:
+            raise UnsupportedFormatError(f"can't read '{path.name}' as an image") from e
+
     @classmethod
     def check(cls, path: Path) -> tuple[bool, bool]:
-        with Image.open(path) as img:
-            return img.format in cls.formats, img.mode in cls.modes
+        fmt, mode = cls.probe(path)
+        return fmt in cls.formats, mode in cls.modes
 
     @classmethod
     def validate(cls, path: Path) -> None:
-        with Image.open(path) as img:
-            fmt, mode = img.format, img.mode
+        fmt, mode = cls.probe(path)
         if fmt not in cls.formats:
             raise UnsupportedFormatError(
                 f"{cls.name} needs one of {sorted(cls.formats)}, got {fmt}"

@@ -14,6 +14,7 @@ class SpatialTechnique(BaseTechnique):
     modes = frozenset({"L", "RGB", "RGBA"})
     target_format = "PNG"
     target_mode = "RGB"
+    _FORMAT_MODES = {"BMP": frozenset({"L", "RGB"})}
 
     # ---- io ----
 
@@ -28,7 +29,13 @@ class SpatialTechnique(BaseTechnique):
                 f"output must be one of {sorted(self.formats)}, "
                 f"got '{path.suffix}' (a lossy format would destroy the payload)"
             )
-        Image.fromarray(carrier).save(path, format=fmt)
+        img = Image.fromarray(carrier)
+        if img.mode not in self._FORMAT_MODES.get(fmt, self.modes):
+            raise UnsupportedFormatError(
+                f"{fmt} can't store mode {img.mode} (it would drop channels and "
+                "the payload with them); use .png or .tiff"
+            )
+        img.save(path, format=fmt)
 
     # ---- shared extract ----
 

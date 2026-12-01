@@ -25,6 +25,6 @@ TechniqueOpt = Annotated[
 def handle_errors() -> Iterator[None]:
     try:
         yield
-    except StegError as e:
+    except (StegError, OSError) as e:
         typer.secho(f"error: {e}", fg=typer.colors.RED, err=True)
         raise typer.Exit(1) from e
