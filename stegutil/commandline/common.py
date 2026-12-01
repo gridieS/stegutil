@@ -20,6 +20,15 @@ TechniqueOpt = Annotated[
     typer.Option("-t", "--technique", help="Steganography technique."),
 ]
 
+LayoutOpt = Annotated[
+    str,
+    typer.Option(
+        "-l",
+        "--layout",
+        help='Bit placement, e.g. "offset=1000, gap=8:4". Extract needs the same one.',
+    ),
+]
+
 
 @contextmanager
 def handle_errors() -> Iterator[None]:

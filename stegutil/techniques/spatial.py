@@ -3,7 +3,6 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from stegutil import payload
 from stegutil.exceptions import UnsupportedFormatError
 from stegutil.techniques import stats
 from stegutil.techniques.base import BaseTechnique
@@ -37,10 +36,13 @@ class SpatialTechnique(BaseTechnique):
             )
         img.save(path, format=fmt)
 
-    # ---- shared extract ----
+    # ---- values ----
 
-    def _extract(self, carrier: np.ndarray) -> bytes:
-        return payload.unframe(carrier.reshape(-1) & 1)
+    def _values(self, carrier: np.ndarray) -> np.ndarray:
+        return carrier.flatten()
+
+    def _store(self, carrier: np.ndarray, values: np.ndarray) -> np.ndarray:
+        return values.reshape(carrier.shape)
 
 
 # ---- hcf helpers ----
@@ -73,12 +75,8 @@ class LsbReplace(SpatialTechnique):
 
     # ---- embed ----
 
-    def _embed(self, carrier: np.ndarray, data: bytes) -> np.ndarray:
-        bits = payload.frame(data, carrier.size)
-        flat = carrier.reshape(-1).copy()
-        n = bits.size
-        flat[:n] = (flat[:n] & 0xFE) | bits
-        return flat.reshape(carrier.shape)
+    def _apply(self, values: np.ndarray, bits: np.ndarray) -> np.ndarray:
+        return values - (values & 1) + bits
 
     # ---- detect: chi-square ----
 
@@ -101,15 +99,13 @@ class LsbMatch(SpatialTechnique):
 
     # ---- embed ----
 
-    def _embed(self, carrier: np.ndarray, data: bytes) -> np.ndarray:
-        bits = payload.frame(data, carrier.size)
-        flat = carrier.reshape(-1).astype(np.int16)
-        head = flat[: bits.size]
-        step = self._rng.choice(np.array([-1, 1], dtype=np.int16), size=bits.size)
-        step[head == 0] = 1
-        step[head == 255] = -1
-        head += np.where((head & 1) != bits, step, 0).astype(np.int16)
-        return flat.astype(np.uint8).reshape(carrier.shape)
+    def _apply(self, values: np.ndarray, bits: np.ndarray) -> np.ndarray:
+        v = values.astype(np.int16)
+        step = self._rng.choice(np.array([-1, 1], dtype=np.int16), size=v.size)
+        step[v == 0] = 1
+        step[v == 255] = -1
+        v += np.where((v & 1) != bits, step, 0).astype(np.int16)
+        return v.astype(values.dtype)
 
     # ---- detect: calibrated hcf-com (Ker, 2005) ----
 

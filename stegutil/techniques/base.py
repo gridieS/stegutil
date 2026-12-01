@@ -3,9 +3,12 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, ClassVar, NamedTuple
 
+import numpy as np
 from PIL import Image
 
+from stegutil import payload
 from stegutil.exceptions import UnsupportedFormatError, UnsupportedModeError
+from stegutil.layout import SEQUENTIAL, Layout
 
 
 class Conversion(NamedTuple):
@@ -78,22 +81,30 @@ class BaseTechnique(ABC):
     def embed(
         self,
         cover: Path,
-        payload: bytes,
+        data: bytes,
         out: Path,
         force_convert: bool = False,
+        layout: Layout = SEQUENTIAL,
     ) -> Conversion | None:
         conversion = None
         with tempfile.TemporaryDirectory() as tmp:
             if force_convert and not all(self.check(cover)):
                 cover, conversion = self.convert(cover, Path(tmp))
             self.validate(cover)
-            stego = self._embed(self.load(cover), payload)
-            self.save(stego, out)
+
+            carrier = self.load(cover)
+            values = self._values(carrier)
+            positions = layout.positions(values.size)
+            bits = payload.frame(data, positions.size)
+            used = positions[: bits.size]
+            values[used] = self._apply(values[used], bits)
+            self.save(self._store(carrier, values), out)
         return conversion
 
-    def extract(self, stego: Path) -> bytes:
+    def extract(self, stego: Path, layout: Layout = SEQUENTIAL) -> bytes:
         self.validate(stego)
-        return self._extract(self.load(stego))
+        values = self._values(self.load(stego))
+        return payload.unframe(values[layout.positions(values.size)] & 1)
 
     def detect(self, path: Path) -> float:
         self.validate(path)
@@ -107,13 +118,19 @@ class BaseTechnique(ABC):
     @abstractmethod
     def save(self, carrier: Any, path: Path) -> None: ...
 
+    @abstractmethod
+    def _values(self, carrier: Any) -> np.ndarray:
+        """Flat copy of the values bits can be hidden in."""
+
+    @abstractmethod
+    def _store(self, carrier: Any, values: np.ndarray) -> Any:
+        """Write values back, return the carrier to save."""
+
     # ---- algorithm hooks ----
 
     @abstractmethod
-    def _embed(self, carrier: Any, payload: bytes) -> Any: ...
-
-    @abstractmethod
-    def _extract(self, carrier: Any) -> bytes: ...
+    def _apply(self, values: np.ndarray, bits: np.ndarray) -> np.ndarray:
+        """Return values whose LSBs equal bits."""
 
     @abstractmethod
     def _detect(self, carrier: Any) -> float: ...

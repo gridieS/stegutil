@@ -1,11 +1,9 @@
-from abc import abstractmethod
 from pathlib import Path
 
 import jpeglib
 import numpy as np
 from PIL import Image
 
-from stegutil import payload
 from stegutil.exceptions import UnsupportedFormatError
 from stegutil.techniques import stats
 from stegutil.techniques.base import BaseTechnique
@@ -30,40 +28,23 @@ class DCTTechnique(BaseTechnique):
             )
         carrier.write_dct(str(path))
 
-    # ---- coefficient selection ----
-
-    @abstractmethod
-    def _coefficients(self, carrier: jpeglib.DCTJPEG) -> np.ndarray: ...
-
-    @abstractmethod
-    def _store(self, carrier: jpeglib.DCTJPEG, values: np.ndarray) -> None: ...
-
-    # ---- shared extract ----
-
-    def _extract(self, carrier: jpeglib.DCTJPEG) -> bytes:
-        return payload.unframe(self._coefficients(carrier) & 1)
-
 
 class DcLsb(DCTTechnique):
     name = "dct_dc"
 
-    # ---- coefficient selection: luminance dc ----
+    # ---- values: luminance dc ----
 
-    def _coefficients(self, carrier: jpeglib.DCTJPEG) -> np.ndarray:
+    def _values(self, carrier: jpeglib.DCTJPEG) -> np.ndarray:
         return carrier.Y[:, :, 0, 0].flatten()
 
-    def _store(self, carrier: jpeglib.DCTJPEG, values: np.ndarray) -> None:
+    def _store(self, carrier: jpeglib.DCTJPEG, values: np.ndarray) -> jpeglib.DCTJPEG:
         carrier.Y[:, :, 0, 0] = values.reshape(carrier.Y.shape[:2])
+        return carrier
 
     # ---- embed ----
 
-    def _embed(self, carrier: jpeglib.DCTJPEG, data: bytes) -> jpeglib.DCTJPEG:
-        dc = self._coefficients(carrier)
-        bits = payload.frame(data, dc.size)
-        n = bits.size
-        dc[:n] = (dc[:n] & ~1) | bits
-        self._store(carrier, dc)
-        return carrier
+    def _apply(self, values: np.ndarray, bits: np.ndarray) -> np.ndarray:
+        return values - (values & 1) + bits
 
     # ---- detect: sample pairs analysis ----
 

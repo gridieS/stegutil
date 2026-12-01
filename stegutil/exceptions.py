@@ -16,3 +16,7 @@ class CapacityError(StegError):
 
 class PayloadError(StegError):
     pass
+
+
+class LayoutError(StegError):
+    pass

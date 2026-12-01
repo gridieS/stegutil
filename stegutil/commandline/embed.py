@@ -3,7 +3,13 @@ from typing import Annotated
 
 import typer
 
-from stegutil.commandline.common import ImageArg, TechniqueOpt, handle_errors
+from stegutil.commandline.common import (
+    ImageArg,
+    LayoutOpt,
+    TechniqueOpt,
+    handle_errors,
+)
+from stegutil.layout import parse as parse_layout
 from stegutil.techniques import Technique, get_technique
 
 app = typer.Typer()
@@ -30,6 +36,7 @@ def embed(
         ),
     ] = None,
     technique: TechniqueOpt = Technique.lsb_r,
+    layout: LayoutOpt = "",
     force_convert: Annotated[
         bool,
         typer.Option(
@@ -45,7 +52,11 @@ def embed(
 
     with handle_errors():
         conversion = get_technique(technique).embed(
-            image, data, output, force_convert=force_convert
+            image,
+            data,
+            output,
+            force_convert=force_convert,
+            layout=parse_layout(layout),
         )
 
     if conversion:
