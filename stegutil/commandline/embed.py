@@ -1,18 +1,53 @@
+from pathlib import Path
 from typing import Annotated
 
 import typer
-from pathlib import Path
+
+from stegutil.commandline.common import ImageArg, TechniqueOpt, handle_errors
+from stegutil.techniques import Technique, get_technique
 
 app = typer.Typer()
 
 
 @app.command()
 def embed(
-    image: Annotated[
-        Path, typer.Argument(exists=True, readable=True, resolve_path=True)
+    image: ImageArg,
+    output: Annotated[
+        Path, typer.Option("-o", "--output", help="Where to write the stego image.")
     ],
-    technique: Annotated[
-        str, typer.Option("-t", "--technique", help="which technique")
-    ] = "lsb_replace",
+    message: Annotated[
+        str | None, typer.Option("-m", "--message", help="Text to embed.")
+    ] = None,
+    payload_file: Annotated[
+        Path | None,
+        typer.Option(
+            "-f",
+            "--file",
+            exists=True,
+            dir_okay=False,
+            readable=True,
+            help="File to embed.",
+        ),
+    ] = None,
+    technique: TechniqueOpt = Technique.lsb_r,
+    force_convert: Annotated[
+        bool,
+        typer.Option(
+            "--force-convert",
+            help="Convert the cover to a format/mode the technique supports.",
+        ),
+    ] = False,
 ):
-    print(technique, image)
+    """Hide a message or file inside an image."""
+    if (message is None) == (payload_file is None):
+        raise typer.BadParameter("give exactly one of --message or --file")
+    data = message.encode() if message is not None else payload_file.read_bytes()
+
+    with handle_errors():
+        conversion = get_technique(technique).embed(
+            image, data, output, force_convert=force_convert
+        )
+
+    if conversion:
+        typer.secho(f"converted cover: {conversion}", fg=typer.colors.YELLOW)
+    typer.echo(f"embedded {len(data)} bytes into {output}")
